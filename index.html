@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tombola della Smorfia con Meme</title>
+<meta name="claude:search" content="Gioco della tombola napoletana: estrae i numeri da 1 a 90 e mostra il significato nella smorfia. Dopo ogni estrazione parte da sola una scena comica di film italiani associata al numero, con inizio e fine modificabili. Tabellone, estrazione con pulsante o barra spaziatrice, nuova partita. Simile a un tabellone da cenone di Natale.">
+<style>
+:root{--bg:#14110f;--card:#241d18;--ink:#f6ead8;--mute:#a8957d;--acc:#e8b630;--red:#d64531;--ok:#2f7d4f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,'Times New Roman',serif;min-height:100vh}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:2px solid var(--acc)}
+h1{margin:0;font-size:clamp(20px,3vw,34px);color:var(--acc);letter-spacing:.5px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button,label.btn{background:var(--acc);color:#1b1408;border:0;border-radius:10px;padding:12px 18px;font:bold 16px Georgia,serif;cursor:pointer}
+button.sec,label.btn{background:#3a2f26;color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;padding:18px 20px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.stage{background:var(--card);border-radius:16px;padding:18px;text-align:center;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.num{font-size:clamp(90px,16vw,200px);line-height:1;color:var(--acc);font-weight:bold}
+.det{font-size:clamp(24px,4vw,48px);font-style:italic;margin-top:8px}
+.cnt{color:var(--mute);margin-top:10px}
+.board{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;align-content:start}
+.c{background:var(--card);border-radius:8px;text-align:center;padding:9px 0;font-size:clamp(13px,1.7vw,22px);color:var(--mute);border:1px solid #3a2f26}
+.c.on{background:var(--red);color:#fff;border-color:var(--red);font-weight:bold}
+.c.last{outline:3px solid var(--acc)}
+.hist{margin-top:12px;color:var(--mute);font-size:15px;text-align:left;max-height:150px;overflow:auto;width:100%}
+#vid{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:9;padding:16px}
+#vid.show{display:flex}
+#vid video,#vid iframe{width:min(96vw,1100px);height:min(70vh,620px);border:0;background:#000;border-radius:10px}
+#vid .cap{margin:10px 0;font-size:22px;text-align:center}
+#vid .cap b{color:var(--acc)}
+.panel{background:var(--card);border-radius:12px;padding:14px;margin:0 20px 20px;font-size:15px;color:var(--mute)}
+.panel input[type=text]{width:100%;max-width:520px;padding:10px;border-radius:8px;border:1px solid #3a2f26;background:#14110f;color:var(--ink);font-size:15px}
+.panel ul{margin:8px 0 0;padding-left:18px}
+#fb a{color:var(--acc)}
+</style>
+<header>
+  <h1>🎱 Tombola della Smorfia</h1>
+  <div class="btns">
+    <button id="draw">Estrai (spazio)</button>
+    <button class="sec" id="reset">Nuova partita</button>
+    <label class="btn" for="files">+ Video dal PC</label>
+    <input id="files" type="file" accept="video/*" multiple hidden>
+  </div>
+</header>
+<main>
+  <section class="stage" aria-live="polite">
+    <div class="num" id="n">–</div>
+    <div class="det" id="d">Premi “Estrai” per iniziare</div>
+    <div class="cnt" id="cnt">Estratti: 0 / 90</div>
+    <div class="hist" id="hist"></div>
+  </section>
+  <section class="board" id="board" aria-label="Tabellone"></section>
+</main>
+<section class="panel">
+  <b>Una scena per ogni numero.</b> A ogni estrazione parte la scena associata al numero. Le ho scelte io cercando su YouTube: controllale prima della serata con “Prova”, e se una non va bene incolla un altro link o cambia inizio e fine. Le modifiche restano salvate in questo browser.
+  <ol id="nlist" style="padding-left:18px;line-height:1.9"></ol>
+</section>
+<section class="panel">
+  <b>Clip extra (tasto “Salta”).</b> Se carichi video dal PC, partono quelli al posto delle scene dei numeri. Nell'ordine: prima i video che carichi dal PC (partono in automatico, a schermo intero), poi i link YouTube qui sotto.
+  <ul id="plist"></ul>
+  <p>Aggiungi un link YouTube: <input type="text" id="yt" placeholder="https://www.youtube.com/watch?v=..."></p>
+  <p>Dal minuto <input type="text" id="ys" size="6" placeholder="1:05"> al minuto <input type="text" id="ye" size="6" placeholder="1:20"> (o in secondi) <button class="sec" id="add">Aggiungi</button></p>
+  <p>Inizio e fine si possono modificare anche sulle clip già in elenco. Il video si chiude da solo a fine segmento.</p>
+  <p id="note">Nota: se questa pagina è aperta dentro Claude, il browser blocca gli embed YouTube. Per il video automatico carica i file dal PC con “+ Video dal PC”, oppure salva la pagina e aprila nel browser.</p>
+</section>
+<div id="vid" role="dialog" aria-label="Video meme">
+  <div class="cap" id="cap"></div>
+  <div id="slot"></div>
+  <div class="btns" style="margin-top:12px"><button id="skip">Salta ▶︎</button><button class="sec" id="close">Chiudi</button></div>
+  <div id="fb" class="cap" style="font-size:16px"></div>
+</div>
+<script>
+const SMORFIA=["L'Italia","'A piccerella","'A jatta","'O puorco","'A mano","Chella che guarda 'nterra","'O vasetto","'A Maronna","'A figliata","'E fagioli","'E surice","'E surdate","Sant'Antonio","'O mbriaco","'O guaglione","'O culo","'A disgrazia","'O sanghe","'A resata","'A festa","'A femmena annura","'O pazzo","'O scemo","'E gguardie","Natale","Nanninella","'O cantaro","'E zzizze","'O pate d''e criature","'E palle d''o tenente","'O padrone 'e casa","'O capitone","L'anni 'e Cristo","'A capa","L'aucelluzzo","'E castagnelle","'O monaco","'E mmazzate","'A funa 'nganna","'A paposcia","'O curtiello","'O ccafè","'Onna pereta fore 'o barcone","'E ccancelle","'O vino buono","'E denare","'O muorto","'O muorto che parla","'O piezzo 'e carne","'O ppane","'O ciardino","'A mamma","'O viecchio","'O cappiello","'A museca","'A caduta","'O scartellato","'O paccotto","'E pile","Se laména","'O cacciatore","'O muorto acciso","'A sposa","'A sciammeria","'O chianto","'E ddoje zetelle","'O totaro int'a 'o tianiello","'A zuppa cotta","Sott'e'ncoppa","'O palazzo","L'ommo 'e merda","'A meraviglia","'O spitale","'A rotta","Pullecenella","'A funtana","'E riavulille","'A bella figliola","'O mariuolo","'A vocca","'E sciure","'A tavernella","'O maletiempo","'A chiesa","L'aneme 'o priatorio","'A puteca","'E perucchie","'E casecavalle","'A vecchia","'A paura"];
+/* s = secondo di inizio, e = secondo di fine. Valori provvisori: i primi 20 secondi, da sostituire con il momento cult. */
+const clips=[
+ {t:"Christian De Sica – Natale a New York",id:"9wdxQtsmDSM",s:0,e:20},
+ {t:"Christian De Sica – Natale in India",id:"EEmMfXBZJNI",s:0,e:20},
+ {t:"Christian De Sica – La telefonata",id:"aARh6m23_Hs",s:0,e:20},
+ {t:"Aldo Giovanni e Giacomo – 5 scene cult di Tre uomini e una gamba",id:"80ugTvr5CrE",s:0,e:20},
+ {t:"Aldo Giovanni e Giacomo – Tre uomini e una gamba",id:"CjEkJN1SGik",s:0,e:20},
+ {t:"Aldo Giovanni e Giacomo – il fucile",id:"WY7ZQ9Kgoiw",s:0,e:20},
+ {t:"Aldo sulla spiaggia",id:"SyLNjxkWgQU",s:0,e:20},
+ {t:"L'inganno della cadrega",id:"JyUybu7CP3g",s:0,e:20}
+];
+const NUM={"1":{"id":"wVmie0jQpaM","s":0,"e":30,"t":"Christian De Sica – Fratelli d'Italia"},"2":{"id":"C7ObAuYzVBM","s":0,"e":30,"t":"Aldo, Giovanni e Giacomo – Ninna nanna"},"3":{"id":"QpURaS8hFFc","s":0,"e":16,"t":"De Sica – \"Ma fatte analizzà sto gatto\""},"4":{"id":"YvhUPiIHD3c","s":0,"e":25,"t":"De Sica – Natale a Beverly Hills, \"domande da porci\""},"5":{"id":"DrYDfhMrXxQ","s":0,"e":30,"t":"Anplagghed – Passaggio di mano"},"6":{"id":"E1yDXxfMEnM","s":0,"e":30,"t":"Boldi e De Sica travestiti da donne"},"7":{"id":"45HTmnThbSA","s":0,"e":40,"t":"Aldo, Giovanni e Giacomo – vendetta nel vaso"},"8":{"id":"BwnKq4YEDcQ","s":0,"e":23,"t":"De Sica – \"Quando ero con Madonna...\""},"9":{"id":"1sR2aOi0xBs","s":0,"e":30,"t":"In sala parto – Valentina Persia"},"10":{"id":"Mldkg_dBQVg","s":0,"e":40,"t":"Lo chiamavano Trinità – la mangiata di fagioli"},"11":{"id":"YU3DJJDnhGo","s":0,"e":30,"t":"Tre uomini e una gamba – \"Non posso né scendere né salire\""},"12":{"id":"A0D_2Eqa0ls","s":0,"e":30,"t":"Il cosmo sul comò – I falsi prigionieri"},"13":{"id":"p2M1QRH8H28","s":0,"e":30,"t":"Franco e Ciccio – Sant'Antonio"},"14":{"id":"rGyBr5d9OsE","s":0,"e":40,"t":"Le comiche 2 – la perquisizione dell'ubriaco"},"15":{"id":"TZP4dDfifwo","s":0,"e":25,"t":"Tre uomini e una gamba – \"Tu non hai mai rischiato?\""},"16":{"id":"vAJlX17wa-Q","s":0,"e":20,"t":"Christian De Sica – \"Eh gran culo!\""},"17":{"id":"B4gXgBnXBGc","s":0,"e":40,"t":"Fantozzi – la sfiga della macchinetta del caffè"},"18":{"id":"1RLXNA9YNYM","s":0,"e":30,"t":"Aldo, Giovanni e Giacomo – La puntura"},"19":{"id":"zpTzn9C3bA8","s":0,"e":30,"t":"Aldo, Giovanni e Giacomo – momenti più divertenti"},"20":{"id":"axogd-ThlS8","s":0,"e":30,"t":"Vacanze di Natale – \"Fusilli! Aggiudicati!\""},"21":{"id":"3q4i-bnb0hs","s":0,"e":30,"t":"Vacanze di Natale '95 – scena della doccia"},"22":{"id":"4lTNyPsBoJQ","s":0,"e":30,"t":"Così è la vita – \"Ma lo shock di che cosa?\""},"23":{"id":"YegkDZ8Kzos","s":0,"e":30,"t":"\"Finisco di mangiare la peperonata e scendo\""},"24":{"id":"xfV_Gw7_yx8","s":0,"e":30,"t":"Così è la vita – Il collega poliziotto"},"25":{"id":"OMoUaoWO3Ck","s":0,"e":30,"t":"Vacanze di Natale – scena culto"},"26":{"id":"p3-FQcHPGbI","s":0,"e":30,"t":"Totò, Peppino e la malafemmina"},"27":{"id":"FLf39aeyPrk","s":0,"e":30,"t":"Tre uomini e una gamba – il bagno nel lago"},"28":{"id":"frPeiVN__WA","s":0,"e":30,"t":"Natale a Miami – \"Sai cosa le manca a quella ragazza?\""},"29":{"id":"rGeGmF9R7W8","s":0,"e":30,"t":"Natale sul Nilo – \"Contento a papà?\""},"30":{"id":"11mSA7rs8c0","s":0,"e":30,"t":"Vacanze di Natale – le palle mosce"},"31":{"id":"bV23l2PHCic","s":0,"e":40,"t":"Totò e Peppino – il padrone di casa"},"32":{"id":"RzW6xDHwNEE","s":0,"e":30,"t":"Vacanze di Natale – \"Anche questo Natale...\""},"33":{"id":"byyt-O1zEhk","s":0,"e":40,"t":"Aldo, Giovanni e Giacomo – barzelletta su Gesù"},"34":{"id":"nnZSPEhY_5Y","s":0,"e":30,"t":"Chiedimi se sono felice – la testata di Aldo"},"35":{"id":"LP7q463d9fs","s":0,"e":30,"t":"Paparazzi – la scena del cieco (il würstel)"},"36":{"id":"DMzvxa70_YY","s":0,"e":30,"t":"Natale a Rio – \"No fallo italiano\""},"37":{"id":"mM4wwR1Rx_o","s":0,"e":40,"t":"Il cosmo sul comò – L'offertorio"},"38":{"id":"xtNLD8OUvB8","s":0,"e":40,"t":"Altrimenti ci arrabbiamo – scazzottata in palestra"},"39":{"id":"zSFtTpl_ei0","s":0,"e":40,"t":"Tre uomini e una gamba – Giacomino si sposa"},"40":{"id":"FxgfK3a9TWI","s":0,"e":30,"t":"Fantozzi – \"La corazzata Potemkin è una cagata pazzesca\""},"41":{"id":"ShdZYZZe92k","s":0,"e":40,"t":"Tre uomini e una gamba – il suocero col fucile"},"42":{"id":"GL-qecFSR78","s":0,"e":30,"t":"Un sacco bello – \"Mezzo caffè\""},"43":{"id":"h9xXFGc-RYU","s":0,"e":30,"t":"Vacanze di Natale '95 – \"Le posso spiegare tutto\""},"44":{"id":"sy7jBO_pCAY","s":0,"e":40,"t":"Così è la vita – la fuga"},"45":{"id":"nqHQ3x-5oVk","s":0,"e":30,"t":"Ricky e Barabba – \"Ddu magnum\""},"46":{"id":"a_A7lZQx-HI","s":0,"e":30,"t":"Montecarlo Gran Casinò – \"Ma che se beve questa\""},"47":{"id":"EN9flXR0lFg","s":0,"e":40,"t":"Fantozzi in paradiso – il funerale del ragioniere"},"48":{"id":"RXSSV-Xd6Kw","s":0,"e":40,"t":"Così è la vita – Rivelazioni"},"49":{"id":"OKvHEvXcJ5Q","s":0,"e":30,"t":"Vacanze di Natale – \"Dichiarare il secondo!\""},"50":{"id":"bXhIb_ua518","s":0,"e":40,"t":"Il secondo tragico Fantozzi – la frittatona di cipolle"},"51":{"id":"df24MkWsbgM","s":0,"e":30,"t":"\"Perché non ho il giardino!\""},"52":{"id":"17paG1RtOag","s":0,"e":30,"t":"Natale a New York – \"Ah, è la mamma?\""},"53":{"id":"6G6UZBFPgP8","s":0,"e":30,"t":"Chiedimi se sono felice – \"Chi è quel vecchietto?\""},"54":{"id":"0Tr7I4dspzI","s":0,"e":40,"t":"Totò e Fabrizi – \"Giù il cappello\""},"55":{"id":"RoPHehQOHIY","s":0,"e":40,"t":"Tre uomini e una gamba – la musica in auto"},"56":{"id":"FBKdbzvyfhM","s":0,"e":40,"t":"Fantozzi – l'autobus al volo"},"57":{"id":"xDnLh3rttIw","s":0,"e":30,"t":"Colpo gobbo all'italiana"},"58":{"id":"_IC4bCKcfTk","s":0,"e":30,"t":"Totòtruffa '62 – \"Ma allora lei vuole la lite\""},"59":{"id":"JAHVaLmyXsQ","s":0,"e":30,"t":"Forever Young – la ceretta"},"60":{"id":"MLerZgmzsi4","s":0,"e":40,"t":"Così è la vita – La sfiga di Giovanni"},"61":{"id":"po6iNrqDvds","s":0,"e":40,"t":"Fantozzi – la caccia con Filini"},"62":{"id":"XSGylTAJBAg","s":0,"e":30,"t":"La leggenda di Al, John e Jack – La pistola maledetta"},"63":{"id":"YSExn12b6ow","s":0,"e":40,"t":"Matrimonio all'italiana – La verità"},"64":{"id":"9kBoPhk6iak","s":0,"e":30,"t":"Merry Christmas – il guanto di Parigi"},"65":{"id":"llZH_ZVoqlw","s":0,"e":30,"t":"Aldo e le sue lacrime"},"66":{"id":"tO1QurYooVw","s":0,"e":40,"t":"Ugo Tognazzi – la vecchia zitella"},"67":{"id":"MnMPHETknZE","s":0,"e":30,"t":"Paparazzi – \"La gradisco...\""},"68":{"id":"ehTtUzfQBH0","s":0,"e":30,"t":"Fantozzi alla riscossa – \"Minestrone di riso...\""},"69":{"id":"r7nWLgEsXRM","s":0,"e":30,"t":"Aldo, Giovanni e Giacomo – \"Ma dove siamo?!\""},"70":{"id":"g-Uso4ahJWE","s":0,"e":40,"t":"Così è la vita – Ritorno a casa"},"71":{"id":"_guP_jeC2fk","s":0,"e":40,"t":"Vacanze di Natale a Cortina – \"'Na bella figura de merda\""},"72":{"id":"AUsuyx2d8sU","s":0,"e":30,"t":"Tre uomini e una gamba – \"È arrivato il professorone\""},"73":{"id":"hf3uAlQBkbQ","s":0,"e":40,"t":"Tre uomini e una gamba – Giacomo in ospedale"},"74":{"id":"SNlEiaPwzlc","s":0,"e":30,"t":"Fantozzi – l'eco nella grotta"},"75":{"id":"TWwVg5Kp22o","s":0,"e":30,"t":"Non ci resta che piangere – \"Chi siete? Cosa portate?\""},"76":{"id":"0AKhw8oIOJ8","s":0,"e":40,"t":"Totòtruffa '62 – Totò vende la fontana di Trevi"},"77":{"id":"diWA-p0ZSv4","s":0,"e":40,"t":"Totò – Il diavolo"},"78":{"id":"MJo4_EGqSxI","s":0,"e":40,"t":"Fantozzi – la signorina Silvani da Gigi il Troione"},"79":{"id":"n8tiGRbJQgs","s":0,"e":40,"t":"Tre uomini e una gamba – la rapina"},"80":{"id":"KjXxRvCjoPg","s":0,"e":30,"t":"Merry Christmas – \"Amore ci ho ripensato!\""},"81":{"id":"gaOiKy3MRrA","s":0,"e":30,"t":"\"Il mio falegname con 30.000 lire la fa meglio\""},"82":{"id":"sU_m9SDoJHU","s":0,"e":40,"t":"Fantozzi – la cena al ristorante giapponese con la Silvani"},"83":{"id":"2tgeOO6KfoI","s":0,"e":40,"t":"Fantozzi – la nuvola dell'impiegato"},"84":{"id":"od0fjf7ahiE","s":0,"e":40,"t":"Grande, grosso e Verdone – in chiesa"},"85":{"id":"gwN7uns1t3Q","s":0,"e":40,"t":"Fantozzi in paradiso – Fantozzi incontra Buddha"},"86":{"id":"pfgJHCAAONI","s":0,"e":40,"t":"Aldo, Giovanni e Giacomo commessi per un giorno"},"87":{"id":"MBaWWqfuXCI","s":0,"e":30,"t":"Assassinio sul Tevere – \"Er fijo der gratta\""},"88":{"id":"bNsOl0hoSHM","s":0,"e":30,"t":"Franco e Ciccio – il formaggio che scappa"},"89":{"id":"TU3DYqfDlW8","s":0,"e":40,"t":"La leggenda di Al, John e Jack – La vecchia e la pistola"},"90":{"id":"fRAENVIh3s0","s":0,"e":30,"t":"Busto Garolfo Cops – \"Ci stiamo cacando sotto\""}};
+/* modifiche dell'utente a link e tempi, salvate nel browser */
+try{const o=JSON.parse(localStorage.getItem('tombClip2')||'{}');for(const k in o)if(NUM[k])Object.assign(NUM[k],o[k])}catch(e){}
+function saveNum(){try{const o={};for(const k in NUM)o[k]={id:NUM[k].id,s:NUM[k].s,e:NUM[k].e};localStorage.setItem('tombClip2',JSON.stringify(o))}catch(e){}}
+let tm=null;
+function secs(x){x=String(x).trim();if(!x)return 0;if(x.includes(':')){return x.split(':').reduce((a,b)=>a*60+(+b||0),0)}return Math.max(0,parseInt(x,10)||0)}
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+const local=[];let drawn=[],pool=[],ci=0,li=0;
+const $=i=>document.getElementById(i);
+const board=$('board');
+for(let i=1;i<=90;i++){const c=document.createElement('div');c.className='c';c.id='c'+i;c.textContent=i;board.appendChild(c)}
+function save(){try{localStorage.setItem('tomb',JSON.stringify(drawn))}catch(e){}}
+function paint(){
+  document.querySelectorAll('.c').forEach(c=>c.classList.remove('on','last'));
+  drawn.forEach(n=>$('c'+n).classList.add('on'));
+  const l=drawn[drawn.length-1];
+  if(l){$('c'+l).classList.add('last');$('n').textContent=l;$('d').textContent=SMORFIA[l-1]}
+  else{$('n').textContent='–';$('d').textContent='Premi “Estrai” per iniziare'}
+  $('cnt').textContent='Estratti: '+drawn.length+' / 90';
+  $('hist').textContent=drawn.slice().reverse().map(n=>n+' '+SMORFIA[n-1]).join(' · ');
+  $('draw').disabled=drawn.length>=90;
+}
+function nlist(){
+  const ol=$('nlist');ol.innerHTML='';
+  for(let n=1;n<=90;n++){const c=NUM[n];if(!c)continue;
+    const li=document.createElement('li');
+    const a=document.createElement('a');a.href='https://www.youtube.com/watch?v='+c.id;a.target='_blank';a.rel='noopener';a.textContent=c.t;
+    li.append(n+' '+SMORFIA[n-1]+' → ',a,' — da ');
+    const x=document.createElement('input');x.type='text';x.size=5;x.value=fmt(c.s);x.setAttribute('aria-label','Inizio '+n);
+    const y=document.createElement('input');y.type='text';y.size=5;y.value=fmt(c.e);y.setAttribute('aria-label','Fine '+n);
+    x.onchange=()=>{c.s=secs(x.value);x.value=fmt(c.s);if(c.e<=c.s){c.e=c.s+15;y.value=fmt(c.e)}saveNum()};
+    y.onchange=()=>{c.e=Math.max(secs(y.value),c.s+1);y.value=fmt(c.e);saveNum()};
+    const z=document.createElement('input');z.type='text';z.size=22;z.placeholder='nuovo link YouTube';z.setAttribute('aria-label','Nuovo link '+n);
+    z.onchange=()=>{const m=z.value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);if(m){c.id=m[1];c.t='Clip scelta da te';const tt=z.value.match(/[?&]t=(\d+)/);c.s=tt?+tt[1]:0;c.e=c.s+15;saveNum();nlist()}else{z.value='';z.placeholder='link non valido'}};
+    const t=document.createElement('button');t.className='sec';t.textContent='▶︎ Prova';t.style.padding='4px 10px';t.style.fontSize='13px';
+    t.onclick=()=>playYT(c,n);
+    li.append(x,' a ',y,' ',z,' ',t);ol.appendChild(li)}
+}
+function plist(){
+  $('plist').innerHTML='';
+  local.forEach(f=>{const li=document.createElement('li');li.textContent='File: '+f.name;$('plist').appendChild(li)});
+  clips.forEach(c=>{
+    const li=document.createElement('li');
+    li.append('YouTube: '+c.t+' — da ');
+    const a=document.createElement('input');a.type='text';a.size=5;a.value=fmt(c.s);a.setAttribute('aria-label','Inizio');
+    const b=document.createElement('input');b.type='text';b.size=5;b.value=fmt(c.e);b.setAttribute('aria-label','Fine');
+    a.onchange=()=>{c.s=secs(a.value);a.value=fmt(c.s)};
+    b.onchange=()=>{c.e=Math.max(secs(b.value),c.s+1);b.value=fmt(c.e)};
+    li.append(a,' a ',b);
+    $('plist').appendChild(li)});
+}
+function stopVid(){clearTimeout(tm);$('slot').innerHTML='';$('vid').classList.remove('show');$('fb').textContent=''}
+function playYT(c,n){
+  clearTimeout(tm);$('slot').innerHTML='';
+  $('cap').innerHTML='<b>'+n+'</b> – '+SMORFIA[n-1]+'<br><small>'+c.t+'</small>';
+  const fr=document.createElement('iframe');
+  fr.allow='autoplay; encrypted-media; fullscreen';fr.allowFullscreen=true;
+  fr.src='https://www.youtube.com/embed/'+c.id+'?autoplay=1&rel=0&start='+c.s+'&end='+c.e;
+  $('slot').appendChild(fr);
+  tm=setTimeout(stopVid,(c.e-c.s+3)*1000);
+  const url='https://www.youtube.com/watch?v='+c.id+'&t='+c.s;
+  $('fb').innerHTML='Se il video non parte, aprilo <a href="'+url+'" target="_blank" rel="noopener">su YouTube</a>.';
+  $('vid').classList.add('show');
+}
+function playNum(){
+  const n=drawn[drawn.length-1];
+  if(local.length){nextClip();return}
+  if(NUM[n])playYT(NUM[n],n);else nextClip();
+}
+function nextClip(){
+  const total=local.length+clips.length;
+  const k=(ci++)%total;
+  clearTimeout(tm);
+  $('slot').innerHTML='';$('fb').textContent='';
+  const n=drawn[drawn.length-1];
+  if(k<local.length){
+    const f=local[k];
+    $('cap').innerHTML='<b>'+n+'</b> – '+SMORFIA[n-1];
+    const v=document.createElement('video');v.src=f.url;v.controls=true;v.autoplay=true;
+    v.onended=stopVid;
+    $('slot').appendChild(v);
+    v.play().catch(()=>{$('fb').textContent='Premi play sul video (il browser ha bloccato l\'avvio automatico).'});
+  }else{
+    const c=clips[k-local.length];
+    $('cap').innerHTML='<b>'+n+'</b> – '+SMORFIA[n-1]+'<br><small>'+c.t+'</small>';
+    const fr=document.createElement('iframe');
+    fr.allow='autoplay; encrypted-media; fullscreen';fr.allowFullscreen=true;
+    fr.src='https://www.youtube.com/embed/'+c.id+'?autoplay=1&rel=0&start='+c.s+'&end='+c.e;
+    $('slot').appendChild(fr);
+    tm=setTimeout(stopVid,(c.e-c.s+3)*1000);
+    const url='https://www.youtube.com/watch?v='+c.id;
+    $('fb').innerHTML='Se il video non parte, aprilo <a href="'+url+'" target="_blank" rel="noopener">su YouTube</a> o carica i tuoi file dal PC.';
+  }
+  $('vid').classList.add('show');
+}
+function draw(){
+  if(drawn.length>=90)return;
+  const left=[];for(let i=1;i<=90;i++)if(!drawn.includes(i))left.push(i);
+  drawn.push(left[Math.floor(Math.random()*left.length)]);
+  save();paint();playNum();
+}
+$('draw').onclick=draw;
+$('skip').onclick=nextClip;
+$('close').onclick=stopVid;
+$('reset').onclick=()=>{drawn=[];save();paint();stopVid()};
+addEventListener('keydown',e=>{
+  if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();$('vid').classList.contains('show')?stopVid():draw()}
+  if(e.code==='Escape')stopVid();
+});
+$('files').onchange=e=>{[...e.target.files].forEach(f=>local.push({name:f.name,url:URL.createObjectURL(f)}));plist()};
+$('add').onclick=()=>{
+  const m=$('yt').value.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
+  if(m){
+    const tt=$('yt').value.match(/[?&]t=(\d+)/);
+    const s=$('ys').value?secs($('ys').value):(tt?+tt[1]:0);
+    const e=$('ye').value?secs($('ye').value):s+15;
+    clips.push({t:'Clip aggiunta ('+m[1]+')',id:m[1],s:s,e:Math.max(e,s+1)});
+    $('yt').value='';$('ys').value='';$('ye').value='';plist()}
+  else $('yt').placeholder='Link non valido, riprova';
+};
+try{const s=JSON.parse(localStorage.getItem('tomb')||'[]');if(Array.isArray(s))drawn=s.filter(n=>n>=1&&n<=90)}catch(e){}
+paint();plist();nlist();
+</script>
+</body>
+</html>

@@ -33,7 +33,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;p
 .hist{margin-top:12px;color:var(--mute);font-size:15px;text-align:left;max-height:150px;overflow:auto;width:100%}
 #vid{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:9;padding:16px}
 #vid.show{display:flex}
-#vid video,#vid iframe{width:min(96vw,1100px);height:min(70vh,620px);border:0;background:#000;border-radius:10px}
+#vid video,#vid iframe,#yp{width:min(96vw,1100px);height:min(70vh,620px);border:0;background:#000;border-radius:10px}
 #vid .cap{margin:10px 0;font-size:22px;text-align:center}
 #vid .cap b{color:var(--acc)}
 .panel{background:var(--card);border-radius:12px;padding:14px;margin:0 20px 20px;font-size:15px;color:var(--mute)}
@@ -68,8 +68,8 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;p
   <ul id="plist"></ul>
   <p>Aggiungi un link YouTube: <input type="text" id="yt" placeholder="https://www.youtube.com/watch?v=..."></p>
   <p>Dal minuto <input type="text" id="ys" size="6" placeholder="1:05"> al minuto <input type="text" id="ye" size="6" placeholder="1:20"> (o in secondi) <button class="sec" id="add">Aggiungi</button></p>
-  <p>Inizio e fine si possono modificare anche sulle clip già in elenco. Il video si chiude da solo a fine segmento.</p>
-  <p id="note">Nota: se questa pagina è aperta dentro Claude, il browser blocca gli embed YouTube. Per il video automatico carica i file dal PC con “+ Video dal PC”, oppure salva la pagina e aprila nel browser.</p>
+  <p>Inizio e fine si possono modificare anche sulle clip già in elenco. Il video si chiude da solo a fine segmento. Le scene con ⚠️ non si possono vedere fuori da YouTube: cambia il link.</p>
+  <p id="note">Nota: i video partono dal sito. Dentro l'anteprima di Claude YouTube è bloccato.</p>
 </section>
 <div id="vid" role="dialog" aria-label="Video meme">
   <div class="cap" id="cap"></div>
@@ -117,7 +117,7 @@ function nlist(){
   for(let n=1;n<=90;n++){const c=NUM[n];if(!c)continue;
     const li=document.createElement('li');
     const a=document.createElement('a');a.href='https://www.youtube.com/watch?v='+c.id;a.target='_blank';a.rel='noopener';a.textContent=c.t;
-    li.append(n+' '+SMORFIA[n-1]+' → ',a,' — da ');
+    li.append((BAD[c.id]?'⚠️ ':'')+n+' '+SMORFIA[n-1]+' → ',a,' — da ');
     const x=document.createElement('input');x.type='text';x.size=5;x.value=fmt(c.s);x.setAttribute('aria-label','Inizio '+n);
     const y=document.createElement('input');y.type='text';y.size=5;y.value=fmt(c.e);y.setAttribute('aria-label','Fine '+n);
     x.onchange=()=>{c.s=secs(x.value);x.value=fmt(c.s);if(c.e<=c.s){c.e=c.s+15;y.value=fmt(c.e)}saveNum()};
@@ -141,18 +141,49 @@ function plist(){
     li.append(a,' a ',b);
     $('plist').appendChild(li)});
 }
-function stopVid(){clearTimeout(tm);$('slot').innerHTML='';$('vid').classList.remove('show');$('fb').textContent=''}
-function playYT(c,n){
-  clearTimeout(tm);$('slot').innerHTML='';
+let yp=null,ytOK=false,fbT=null;
+window.onYouTubeIframeAPIReady=()=>{ytOK=true};
+{const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t)}
+let BAD={};try{BAD=JSON.parse(localStorage.getItem('tombBad')||'{}')}catch(e){}
+function markBad(id){BAD[id]=1;try{localStorage.setItem('tombBad',JSON.stringify(BAD))}catch(e){}nlist()}
+function killYT(){clearTimeout(fbT);if(yp){try{yp.destroy()}catch(e){}yp=null}}
+function stopVid(){clearTimeout(tm);killYT();$('slot').innerHTML='';$('vid').classList.remove('show');$('fb').textContent=''}
+function backup(skip){
+  const ok=Object.keys(NUM).map(k=>NUM[k]).filter(c=>!BAD[c.id]&&c.id!==skip);
+  return ok[Math.floor(Math.random()*ok.length)];
+}
+function playYT(c,n,retry){
+  clearTimeout(tm);killYT();$('slot').innerHTML='';
   $('cap').innerHTML='<b>'+n+'</b> – '+SMORFIA[n-1]+'<br><small>'+c.t+'</small>';
-  const fr=document.createElement('iframe');
-  fr.allow='autoplay; encrypted-media; fullscreen';fr.allowFullscreen=true;
-  fr.src='https://www.youtube.com/embed/'+c.id+'?autoplay=1&rel=0&start='+c.s+'&end='+c.e;
-  $('slot').appendChild(fr);
-  tm=setTimeout(stopVid,(c.e-c.s+3)*1000);
   const url='https://www.youtube.com/watch?v='+c.id+'&t='+c.s;
-  $('fb').innerHTML='Se il video non parte, aprilo <a href="'+url+'" target="_blank" rel="noopener">su YouTube</a>.';
+  const link=' <a href="'+url+'" target="_blank" rel="noopener">Apri su YouTube</a>.';
+  $('fb').innerHTML='';
   $('vid').classList.add('show');
+  tm=setTimeout(stopVid,(c.e-c.s+12)*1000);
+  if(!ytOK||!window.YT||!YT.Player){
+    const fr=document.createElement('iframe');
+    fr.allow='autoplay; encrypted-media; fullscreen';fr.allowFullscreen=true;
+    fr.src='https://www.youtube.com/embed/'+c.id+'?autoplay=1&rel=0&playsinline=1&start='+c.s+'&end='+c.e;
+    $('slot').appendChild(fr);$('fb').innerHTML='Se il video non parte:'+link;return;
+  }
+  const d=document.createElement('div');d.id='yp';$('slot').appendChild(d);
+  yp=new YT.Player('yp',{videoId:c.id,width:'100%',height:'100%',
+    playerVars:{autoplay:1,start:c.s,end:c.e,rel:0,playsinline:1,modestbranding:1,origin:location.origin},
+    events:{
+      onReady:e=>{e.target.playVideo();
+        fbT=setTimeout(()=>{const st=e.target.getPlayerState&&e.target.getPlayerState();
+          if(st!==1&&st!==3){e.target.mute();e.target.playVideo();
+            $('fb').innerHTML='Il browser ha bloccato l\'audio: tocca il video per sentirlo.'}},1800)},
+      onStateChange:e=>{
+        if(e.data===1){clearTimeout(tm);const left=Math.max(2,c.e-Math.floor(e.target.getCurrentTime()));tm=setTimeout(stopVid,(left+2)*1000)}
+        if(e.data===0)stopVid();
+      },
+      onError:()=>{markBad(c.id);
+        const b=!retry&&backup(c.id);
+        if(b){$('fb').innerHTML='Questa scena non si può vedere fuori da YouTube, ne parte un\'altra.'+link;
+          setTimeout(()=>{if($('vid').classList.contains('show'))playYT(b,n,true)},1500)}
+        else $('fb').innerHTML='Questo video non si può vedere qui.'+link}
+    }});
 }
 function playNum(){
   const n=drawn[drawn.length-1];
@@ -172,17 +203,7 @@ function nextClip(){
     v.onended=stopVid;
     $('slot').appendChild(v);
     v.play().catch(()=>{$('fb').textContent='Premi play sul video (il browser ha bloccato l\'avvio automatico).'});
-  }else{
-    const c=clips[k-local.length];
-    $('cap').innerHTML='<b>'+n+'</b> – '+SMORFIA[n-1]+'<br><small>'+c.t+'</small>';
-    const fr=document.createElement('iframe');
-    fr.allow='autoplay; encrypted-media; fullscreen';fr.allowFullscreen=true;
-    fr.src='https://www.youtube.com/embed/'+c.id+'?autoplay=1&rel=0&start='+c.s+'&end='+c.e;
-    $('slot').appendChild(fr);
-    tm=setTimeout(stopVid,(c.e-c.s+3)*1000);
-    const url='https://www.youtube.com/watch?v='+c.id;
-    $('fb').innerHTML='Se il video non parte, aprilo <a href="'+url+'" target="_blank" rel="noopener">su YouTube</a> o carica i tuoi file dal PC.';
-  }
+  }else{playYT(clips[k-local.length],n,true);return}
   $('vid').classList.add('show');
 }
 function draw(){
